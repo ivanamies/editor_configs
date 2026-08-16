@@ -1,3 +1,13 @@
+-- =============================================================================
+-- 0. LEADER (must be set BEFORE lazy.nvim and any <leader> keymaps)
+-- =============================================================================
+vim.g.mapleader = " "
+vim.g.maplocalleader = " "
+
+-- Kill netrw so nvim-tree owns directory buffers outright
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
+
 vim.opt.termguicolors = true
 
 -- =============================================================================
@@ -16,6 +26,7 @@ opt.exrc = true             -- Support for local folder configs
 opt.secure = true
 opt.scrollback = 100000     -- Big terminal buffer
 opt.formatoptions:remove({ "c", "r", "o" }) -- Stop auto-commenting new lines
+opt.clipboard = "unnamedplus" -- y/p use the system clipboard directly
 opt.number = true
 opt.relativenumber = false
 opt.signcolumn = "yes"      -- Always show the gutter, so text never shifts
@@ -35,7 +46,7 @@ vim.opt.rtp:prepend(lazypath)
 
 require("lazy").setup({
   -- THE CLASSICS
-  "tpope/vim-commentary",
+  -- (vim-commentary removed: builtin gcc/gc has covered this since nvim 0.10)
   "tpope/vim-dispatch",
   "jlanzarotta/bufexplorer",
   "rhysd/vim-clang-format",
@@ -119,13 +130,21 @@ require("lazy").setup({
     end,
   },
 
-  -- THE FILE TREE
+  -- THE FILE TREE (no auto-open; toggle with <leader>e, see section 3)
   {
     "nvim-tree/nvim-tree.lua",
     dependencies = { "nvim-tree/nvim-web-devicons" },
     config = function()
       require("nvim-tree").setup()
-      require("nvim-tree.api").tree.open()
+    end,
+  },
+
+  -- THE FUZZY FINDER (needs: brew install fzf ripgrep)
+  {
+    "ibhagwan/fzf-lua",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    config = function()
+      require("fzf-lua").setup({})
     end,
   },
 
@@ -138,7 +157,7 @@ require("lazy").setup({
     build = ":TSUpdate",
     lazy = false,
     config = function()
-      require("nvim-treesitter").install({ "python", "cpp", "c", "lua" })
+      require("nvim-treesitter").install({ "python", "cpp", "c", "lua", "rust" })
 
       -- main branch removed `highlight = { enable = true }`; start it yourself
       vim.api.nvim_create_autocmd("FileType", {
@@ -153,6 +172,9 @@ require("lazy").setup({
   },
 
   -- THE INTELLIGENCE (LSP)
+  -- Completion is deliberately absent: <C-n> buffer-word completion on demand,
+  -- nothing pops unprompted. Navigation uses the 0.11 builtins:
+  --   gd (definition) / grr (references) / grn (rename)
   {
     "neovim/nvim-lspconfig",
     config = function()
@@ -168,6 +190,13 @@ require("lazy").setup({
         },
       })
       vim.lsp.enable("clangd")
+
+      vim.lsp.config("rust_analyzer", {
+        cmd = { "rust-analyzer" },
+        filetypes = { "rust" },
+        root_markers = { "Cargo.toml" },
+      })
+      vim.lsp.enable("rust_analyzer")
     end,
   },
 
@@ -184,11 +213,9 @@ require("lazy").setup({
 -- =============================================================================
 local keymap = vim.keymap
 
--- Clipboard (Yank/Paste to System)
-keymap.set({ "n", "v" }, "<leader>y", '"+y')
-keymap.set("n", "<leader>Y", '"+yg_')
-keymap.set("n", "<leader>yy", '"+yy')
-keymap.set({ "n", "v" }, "<leader>p", '"+p')
+-- Clipboard: handled globally by `opt.clipboard = "unnamedplus"` (section 1).
+-- Plain y / p / Y / yy now talk to the system clipboard directly, so the old
+-- <leader>y / <leader>p (briefly <leader>] / <leader>[) family is gone.
 
 -- Terminal Navigation & Clear Hack
 keymap.set("t", "<C-h>", [[<C-\><C-N><C-w>h]])
@@ -200,17 +227,140 @@ keymap.set("t", "<C-c>l", function()
 end, { desc = "Clear terminal scrollback" })
 
 -- Navigation & Utilities
-keymap.set("n", "<C-s><C-b>", ":BufExplorer<CR>")
+keymap.set("n", "<leader><Tab>", ":BufExplorer<CR>") -- was <C-s><C-b>
+keymap.set("n", "<leader>e", function()
+  require("nvim-tree.api").tree.toggle()
+end, { desc = "Toggle file tree" })
+keymap.set("n", "<leader>E", ":NvimTreeFindFile<CR>", { desc = "Reveal file in tree" })
+
+-- Fuzzy finding (fzf-lua)
+keymap.set("n", "<leader>ff", function() require("fzf-lua").files() end,     { desc = "Find files" })
+keymap.set("n", "<leader>fg", function() require("fzf-lua").live_grep() end, { desc = "Live grep" })
+keymap.set("n", "<leader>fr", function() require("fzf-lua").oldfiles() end,  { desc = "Recent files" })
+keymap.set("n", "<leader>fs", function() require("fzf-lua").lsp_document_symbols() end, { desc = "Symbols" })
+keymap.set("n", "<leader>fd", function() require("fzf-lua").diagnostics_workspace() end, { desc = "All diagnostics" })
+
+-- References in a little cursor-anchored box (shadows builtin grr -> quickfix).
+-- Single reference? jump1 skips the box and just goes.
+keymap.set("n", "grr", function()
+  require("fzf-lua").lsp_references({
+    winopts = {
+      relative = "cursor",   -- anchor to cursor, not editor
+      row = 1, col = 0,      -- one line below, aligned left
+      width = 0.5,
+      height = 0.3,
+      preview = { hidden = true }, -- no preview pane = stays a "little box"
+    },
+    jump1 = true,               -- exactly 1 reference? skip the box, just go
+    includeDeclaration = false, -- don't list the definition as a "reference"
+  })
+end, { desc = "References (cursor popup)" })
 
 -- Coding Flow
-keymap.set("n", "<C-s>p", ":Make<CR>", { desc = "Compile current file" })
-keymap.set("n", "<C-s>n", ":NvimTreeToggle<CR>", { desc = "Toggle Sidebar" })
-keymap.set("n", "<C-s>i", ":ClangFormat<CR>", { desc = "Format Code" })
-keymap.set("n", "<C-s>d", vim.diagnostic.open_float, { desc = "Line Diagnostics" })
+keymap.set("n", "<leader>p", ":Make<CR>", { desc = "Compile current file" }) -- was <C-s>p
+keymap.set("n", "<leader>i", ":ClangFormat<CR>", { desc = "Format Code" })
+-- ...except in rust buffers, where <leader>i formats via rust-analyzer (rustfmt)
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "rust",
+  callback = function(args)
+    keymap.set("n", "<leader>i", function()
+      vim.lsp.buf.format({ bufnr = args.buf })
+    end, { buffer = args.buf, desc = "Format Code (rustfmt)" })
+  end,
+})
+keymap.set("n", "<leader>d", vim.diagnostic.open_float, { desc = "Line Diagnostics" })
+-- Last <C-s> standing: no prefix siblings left, so it fires instantly.
+keymap.set("n", "<C-s>", vim.lsp.buf.hover, { desc = "Hover: signature/docs" })
 
--- emacs style commenting
-keymap.set("n", "<C-s>;", "gcc", { remap = true, desc = "Comment line" })
-keymap.set("v", "<C-s>;", "gc", { remap = true, desc = "Comment selection" })
+-- ---------------------------------------------------------------------------
+-- THE RUNNER (<leader>r): run the current project, stream output into a
+-- persistent NORMAL buffer (bottom console). Navigate it like any file.
+-- Window persists until you close it; output clears between runs.
+-- <leader>R kills a runaway process ([killed] appended).
+-- ---------------------------------------------------------------------------
+local runner = { win = nil, buf = nil, job = nil, killed = false }
+
+local function project_run_cmd()
+  local file = vim.api.nvim_buf_get_name(0)
+  local ft = vim.bo.filetype
+  if ft == "rust" then
+    if file:match("/src/bin/[^/]+/main%.rs$") then
+      return { vim.fn.expand("%:p:h") .. "/main" } -- competitive binary (build with <leader>p)
+    end
+    local root = vim.fs.root(0, "Cargo.toml")
+    if root then
+      return { "cargo", "run", "--manifest-path", root .. "/Cargo.toml" }
+    end
+    return { vim.fn.expand("%:p:r") }
+  elseif ft == "cpp" or ft == "c" then
+    return { "./a.out" }
+  end
+  return nil
+end
+
+keymap.set("n", "<leader>r", function()
+  local cmd = project_run_cmd()
+  if not cmd then
+    vim.notify("no run recipe for this filetype", vim.log.levels.WARN)
+    return
+  end
+
+  -- One run at a time: kill a still-running previous job.
+  if runner.job then vim.fn.jobstop(runner.job) end
+  runner.killed = false
+
+  -- Buffer: create once, reuse forever (normal scratch buffer).
+  if not (runner.buf and vim.api.nvim_buf_is_valid(runner.buf)) then
+    runner.buf = vim.api.nvim_create_buf(false, true) -- unlisted scratch
+    vim.bo[runner.buf].buftype = "nofile"
+  end
+  -- Self-cleaning: wipe contents at the start of each run.
+  vim.api.nvim_buf_set_lines(runner.buf, 0, -1, false, { "$ " .. table.concat(cmd, " ") })
+
+  -- Window: reuse if open, recreate if you closed it.
+  local code_win = vim.api.nvim_get_current_win()
+  if not (runner.win and vim.api.nvim_win_is_valid(runner.win)) then
+    vim.cmd("botright 15split")
+    runner.win = vim.api.nvim_get_current_win()
+    vim.api.nvim_set_current_win(code_win)
+  end
+  vim.api.nvim_win_set_buf(runner.win, runner.buf)
+
+  local function append(id, data)
+    if id ~= runner.job or not data then return end -- ignore stale jobs
+    -- jobstart delivers partial lines: first chunk continues the last line.
+    local last = vim.api.nvim_buf_get_lines(runner.buf, -2, -1, false)[1] or ""
+    data[1] = last .. data[1]
+    vim.api.nvim_buf_set_lines(runner.buf, -2, -1, false, data)
+    if vim.api.nvim_win_is_valid(runner.win) then
+      vim.api.nvim_win_set_cursor(runner.win, { vim.api.nvim_buf_line_count(runner.buf), 0 })
+    end
+  end
+
+  runner.job = vim.fn.jobstart(cmd, {
+    on_stdout = append,
+    on_stderr = append,
+    on_exit = function(id, code)
+      if id ~= runner.job then return end -- a newer run owns the buffer now
+      local tail = runner.killed and "[killed]" or ("[exit " .. code .. "]")
+      vim.api.nvim_buf_set_lines(runner.buf, -1, -1, false, { "", tail })
+      runner.job = nil
+    end,
+  })
+end, { desc = "Run current project in console" })
+
+keymap.set("n", "<leader>R", function()
+  if runner.job then
+    runner.killed = true
+    vim.fn.jobstop(runner.job) -- SIGTERM, then SIGKILL if ignored
+  else
+    vim.notify("nothing running", vim.log.levels.INFO)
+  end
+end, { desc = "Kill running project" })
+
+-- emacs style commenting (remaps onto the builtin gcc/gc operators)
+keymap.set("n", "<leader>;", "gcc", { remap = true, desc = "Comment line" })
+keymap.set("v", "<leader>;", "gc", { remap = true, desc = "Comment selection" })
 
 -- navigate neovim diagnostics (goto_next/goto_prev deprecated in 0.11)
 keymap.set("n", "<C-g>n", function()
@@ -220,21 +370,59 @@ keymap.set("n", "<C-g>p", function()
   vim.diagnostic.jump({ count = -1, float = true })
 end, { desc = "Prev error" })
 
--- Handy while tuning colors: show highlight groups under the cursor
-keymap.set("n", "<C-s>h", ":Inspect<CR>", { desc = "Inspect highlight groups" })
-
--- C++ Compile Command
+-- =============================================================================
+-- Compile Commands (per-filetype makeprg, so <leader>p does the right thing)
+-- =============================================================================
+-- Global default: C++ (matches old behavior for stray/other buffers too)
 opt.makeprg = "clang++ -std=c++20 -fsanitize=address -DDEBUG -g -Wall -Werror %"
+
+-- Rust: competitive files compile in-place with rustc; real projects use cargo.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "rust",
+  callback = function(args)
+    local file = vim.api.nvim_buf_get_name(args.buf)
+    local root = vim.fs.root(args.buf, "Cargo.toml")
+
+    if file:match("/src/bin/[^/]+/main%.rs$") then
+      -- Competitive file: binary lands next to the source (src/bin/0001/main).
+      -- Build with <leader>p, run with <leader>r.
+      vim.cmd.compiler("rustc") -- sets errorformat; makeprg overridden below
+      vim.opt_local.makeprg = "rustc -g --edition 2021 % -o %:h/main"
+    elseif root then
+      -- Real Cargo project.
+      vim.cmd.compiler("cargo")
+      vim.opt_local.makeprg = "cargo build --manifest-path "
+        .. vim.fn.shellescape(root .. "/Cargo.toml")
+    else
+      -- Lone .rs file.
+      vim.opt_local.makeprg = "rustc -g % -o %:r"
+    end
+  end,
+})
+
+-- Keep rust-analyzer in sync: bump Cargo.toml's mtime when a competitive
+-- file is saved, so RA discovers newly added bin targets.
+-- (Verify this actually triggers RA's watcher; utime changes attrs, not content.)
+vim.api.nvim_create_autocmd("BufWritePost", {
+  pattern = "*/src/bin/*/main.rs",
+  callback = function(args)
+    local root = vim.fs.root(args.buf, "Cargo.toml")
+    if root then
+      vim.uv.fs_utime(root .. "/Cargo.toml")
+    end
+  end,
+})
 
 -- =============================================================================
 -- 4. Diagnostics Visibility
 -- =============================================================================
 
--- disabled for interview practice; turn back on for more serious work
+-- Fully visible. For interview practice, flip virtual_text/signs/underline
+-- back to false to silence the editor.
 vim.diagnostic.config({
-  virtual_text = false,
-  signs = false,
-  underline = false,
+  virtual_text = true,
+  signs = true,
+  underline = true,
   update_in_insert = false,
 })
 
