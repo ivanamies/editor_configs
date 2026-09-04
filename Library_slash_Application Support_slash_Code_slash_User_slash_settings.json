@@ -1,0 +1,139 @@
+{
+    "C_Cpp.default.compilerPath": "/usr/bin/clang++",
+    "security.workspace.trust.untrustedFiles": "open",
+    "vim.leader": "<space>",
+    "vim.normalModeKeyBindingsNonRecursive": [
+        {
+            "before": [
+                "<leader>",
+                "r"
+            ],
+            "commands": [
+                {
+                    "command": "workbench.action.tasks.runTask",
+                    "args": "cargo run"
+                }
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "R"
+            ],
+            "commands": [
+                "workbench.action.tasks.terminate"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "p"
+            ],
+            "commands": [
+                "workbench.action.tasks.build"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "i"
+            ],
+            "commands": [
+                "editor.action.formatDocument"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "d"
+            ],
+            "commands": [
+                "editor.action.showHover"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "f",
+                "f"
+            ],
+            "commands": [
+                "workbench.action.quickOpen"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "f",
+                "g"
+            ],
+            "commands": [
+                "workbench.action.findInFiles"
+            ]
+        },
+        {
+            "before": [
+                "<leader>",
+                "D"
+            ],
+            "commands": [
+                "workbench.actions.view.problems",
+                "list.focusFirst",
+                "problems.action.copyMessage",
+                "workbench.action.focusActiveEditorGroup"
+            ]
+        },
+        {
+            "before": [
+                "<C-g>",
+                "n"
+            ],
+            "commands": [
+                "editor.action.marker.next"
+            ]
+        },
+        {
+            "before": [
+                "<C-g>",
+                "p"
+            ],
+            "commands": [
+                "editor.action.marker.prev"
+            ]
+        }
+    ],
+    "claudeCode.preferredLocation": "panel",
+    "editor.formatOnSave": true,
+    "[rust]": {
+        "editor.defaultFormatter": "rust-lang.rust-analyzer",
+        "editor.rulers": [
+            100
+        ]
+    },
+    "rust-analyzer.check.command": "clippy",
+    "rust-analyzer.check.extraArgs": [
+        "--all-targets"
+    ],
+    "rust-analyzer.imports.granularity.group": "module",
+    "launch": {
+        "version": "0.2.0",
+        "configurations": [
+            {
+                "type": "lldb",
+                "request": "launch",
+                "name": "Debug Rust bin (cargo)",
+                "cargo": {
+                    "args": [
+                        "build"
+                    ]
+                },
+                "args": [],
+                "cwd": "${workspaceFolder}"
+            }
+        ]
+    },
+    "vim.handleKeys": {
+        "<C-g>": true
+    },
+    "vim.useSystemClipboard": true
+}

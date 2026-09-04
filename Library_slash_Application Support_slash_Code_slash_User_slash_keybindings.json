@@ -1,0 +1,13 @@
+[
+  {
+    "key": "cmd+r",
+    "command": "workbench.action.tasks.runTask",
+    "args": "cargo run",
+    "when": "editorTextFocus && editorLangId == rust"
+  },
+  {
+    "key": "cmd+shift+r",
+    "command": "workbench.action.tasks.terminate",
+    "when": "editorTextFocus && editorLangId == rust"
+  }
+]
